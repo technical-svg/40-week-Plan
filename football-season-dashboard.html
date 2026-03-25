@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Season Plan Dashboard — Football Club</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Barlow+Condensed:wght@400;500;600;700;800&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --pitch: #1a7a3c;
+    --pitch-light: #22a050;
+    --pitch-dim: rgba(26,122,60,0.15);
+    --bg: #0c0f0e;
+    --bg2: #111714;
+    --bg3: #181e1b;
+    --panel: #1a211d;
+    --panel2: #212a25;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8ede9;
+    --text2: #8fa895;
+    --text3: #546a5b;
+    --accent: #4ade80;
+    --accent-dim: rgba(74,222,128,0.1);
+    --orange: #fb923c;
+    --orange-dim: rgba(251,146,60,0.1);
+    --blue: #60a5fa;
+    --blue-dim: rgba(96,165,250,0.1);
+    --purple: #c084fc;
+    --purple-dim: rgba(192,132,252,0.1);
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --mono: 'DM Mono', monospace;
+    --head: 'Barlow Condensed', sans-serif;
+    --body: 'Barlow', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* PITCH TEXTURE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 48px,
+        rgba(255,255,255,0.012) 48px,
+        rgba(255,255,255,0.012) 49px
+      );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── LAYOUT ─── */
+  .shell {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 24px 48px;
+  }
+
+  /* ─── TOPBAR ─── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 0 28px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 28px;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 16px; }
+  .badge-crest {
+    width: 40px; height: 40px;
+    background: var(--pitch);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    border: 1px solid var(--pitch-light);
+    box-shadow: 0 0 20px rgba(26,122,60,0.4);
+  }
+  .club-name {
+    font-family: var(--head);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .club-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 1px;
+  }
+  .topbar-right {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .season-pill {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 14px;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--text2);
+    letter-spacing: 0.06em;
+  }
+  .live-dot {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 11px;
+    color: var(--accent); letter-spacing: 0.06em;
+  }
+  .live-dot::before {
+    content: '';
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(74,222,128,0.4)}
+    50%{opacity:.8;box-shadow:0 0 0 5px rgba(74,222,128,0)}
+  }
+
+  /* ─── STAT ROW ─── */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .stat-card:hover { border-color: var(--border2); transform: translateY(-1px); }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent-color, var(--pitch));
+    opacity: 0.6;
+  }
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .stat-val {
+    font-family: var(--head);
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  .stat-sub {
+    font-size: 12px;
+    color: var(--text2);
+    margin-top: 4px;
+    font-weight: 300;
+  }
+  .stat-badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    margin-top: 6px;
+  }
+
+  /* ─── SECTION LABEL ─── */
+  .sec-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sec-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── TIMELINE ─── */
+  .timeline-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 22px 24px;
+    margin-bottom: 24px;
+  }
+  .timeline-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .timeline-title {
+    font-family: var(--head);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .week-indicator {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--accent-dim);
+    border: 1px solid rgba(74,222,128,0.2);
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .timeline-track {
+    display: flex; gap: 3px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+  .phase-seg {
+    height: 28px;
+    border-radius: 3px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition: filter 0.15s, transform 0.15s;
+    overflow: hidden;
+  }
+  .phase-seg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.08);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .phase-seg:hover::after { opacity: 1; }
+  .phase-seg.active { filter: brightness(1.15); transform: scaleY(1.08); }
+  .week-ticks {
+    display: flex;
+    position: relative;
+    margin-bottom: 16px;
+  }
+  .tick-mark {
+    position: absolute;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    transform: translateX(-50%);
+    text-align: center;
+  }
+
+  /* load chart area */
+  .load-charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .chart-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 8px;
+  }
+  .chart-box { height: 80px; position: relative; }
+
+  /* ─── MAIN GRID ─── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+    align-items: start;
+  }
+
+  /* ─── PHASE LIST ─── */
+  .phase-list {
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .phase-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.18s;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .phase-item:hover { border-color: var(--border2); background: var(--panel2); }
+  .phase-item.active {
+    border-color: var(--phase-color, var(--pitch));
+    background: var(--panel2);
+    box-shadow: 0 0 0 1px var(--phase-color, var(--pitch)), inset 0 0 20px rgba(0,0,0,0.2);
+  }
+  .phase-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    margin-top: 3px;
+    flex-shrink: 0;
+  }
+  .phase-item-name {
+    font-family: var(--head);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .phase-item-weeks {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.06em;
+  }
+  .phase-item-tag {
+    font-size: 12px;
+    color: var(--text2);
+    font-weight: 300;
+    margin-top: 4px;
+  }
+  .phase-arrow {
+    margin-left: auto;
+    color: var(--text3);
+    font-size: 14px;
+    transition: transform 0.18s;
+  }
+  .phase-item.active .phase-arrow { transform: translateX(3px); color: var(--text2); }
+
+  /* ─── PHASE DETAIL ─── */
+  .phase-detail {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 24px;
+    min-height: 400px;
+  }
+  .detail-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-phase-name {
+    font-family: var(--head);
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .detail-tagline {
+    font-size: 13px;
+    color: var(--text2);
+    font-style: italic;
+    font-weight: 300;
+  }
+  .detail-meta {
+    display: flex; gap: 10px; flex-shrink: 0;
+  }
+  .meta-pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 6px 10px;
+    border-radius: 4px;
+    text-align: center;
+  }
+  .detail-overview {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.7;
+    font-weight: 300;
+    margin-bottom: 20px;
+  }
+
+  /* Session blocks */
+  .sessions-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .session-block {
+    border-radius: 6px;
+    padding: 14px;
+    border: 1px solid transparent;
+    position: relative;
+    overflow: hidden;
+  }
+  .session-block::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--sess-color, var(--pitch));
+  }
+  .sess-day {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--sess-color, var(--text3));
+    margin-bottom: 4px;
+  }
+  .sess-name {
+    font-family: var(--head);
+    font-size: 16px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .sess-intensity {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    margin-bottom: 8px;
+  }
+  .load-indicator {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  .load-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--sess-color, var(--pitch));
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+  }
+  .sess-desc {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.55;
+    font-weight: 300;
+  }
+  .sess-pills {
+    display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px;
+  }
+  .sess-pill {
+    font-family: var(--mono);
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    border: 1px solid var(--border2);
+    color: var(--text3);
+    letter-spacing: 0.06em;
+  }
+
+  /* KPI row */
+  .kpi-row {
+    display: flex; flex-direction: column; gap: 6px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .kpi-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text2);
+    font-weight: 300;
+    padding: 6px 10px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid transparent;
+    transition: border-color 0.15s;
+  }
+  .kpi-item:hover { border-color: var(--border); }
+  .kpi-check {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent-dim);
+    border: 1px solid rgba(74,222,128,0.25);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    font-size: 9px;
+    color: var(--accent);
+  }
+
+  /* ─── WEEKLY STRUCTURE ─── */
+  .weekly-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 120px;
+    gap: 12px;
+    margin-bottom: 24px;
+    align-items: start;
+  }
+  .week-block {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .week-block:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .week-block-day {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .week-block-title {
+    font-family: var(--head);
+    font-size: 20px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 4px;
+  }
+  .week-block-md {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.06em;
+    margin-bottom: 12px;
+  }
+  .rpe-meter {
+    margin-bottom: 14px;
+  }
+  .rpe-label {
+    display: flex; justify-content: space-between;
+    font-family: var(--mono); font-size: 9px;
+    color: var(--text3); letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .rpe-track {
+    height: 6px;
+    background: var(--bg3);
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .rpe-fill {
+    height: 100%;
+    border-radius: 3px;
+    position: relative;
+  }
+  .rpe-fill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(255,255,255,0.15), transparent);
+  }
+  .week-focus-items { list-style: none; }
+  .week-focus-items li {
+    font-size: 12px;
+    color: var(--text2);
+    font-weight: 300;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .week-focus-items li::before {
+    content: '—';
+    color: var(--text3);
+    font-size: 10px;
+  }
+  .week-focus-items li:last-child { border-bottom: none; }
+
+  /* match day card */
+  .match-day-card {
+    background: var(--pitch-dim);
+    border: 1px solid rgba(26,122,60,0.35);
+    border-radius: 6px;
+    padding: 18px 14px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .match-icon {
+    width: 48px; height: 48px;
+    background: var(--pitch);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 0 24px rgba(26,122,60,0.5);
+  }
+  .match-day-label {
+    font-family: var(--head);
+    font-size: 20px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+  }
+  .match-day-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ─── MESOCYCLE BLOCKS ─── */
+  .meso-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .meso-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    transition: all 0.2s;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .meso-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .meso-card::before {
+    content: attr(data-block);
+    position: absolute;
+    right: 12px; top: 12px;
+    font-family: var(--head);
+    font-size: 40px;
+    font-weight: 800;
+    color: rgba(255,255,255,0.04);
+    line-height: 1;
+    pointer-events: none;
+  }
+  .meso-block-badge {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 3px;
+    display: inline-block;
+    margin-bottom: 10px;
+  }
+  .meso-title {
+    font-family: var(--head);
+    font-size: 16px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .meso-weeks {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.06em;
+    margin-bottom: 8px;
+  }
+  .meso-desc {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.55;
+    font-weight: 300;
+  }
+
+  /* ─── INJURY PREVENTION ─── */
+  .injury-banner {
+    background: rgba(251,146,60,0.05);
+    border: 1px solid rgba(251,146,60,0.2);
+    border-radius: 6px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .injury-icon {
+    width: 36px; height: 36px;
+    background: var(--orange-dim);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+    border: 1px solid rgba(251,146,60,0.25);
+  }
+  .injury-text { flex: 1; }
+  .injury-title {
+    font-family: var(--head);
+    font-size: 15px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--orange);
+    margin-bottom: 3px;
+  }
+  .injury-desc {
+    font-size: 12px;
+    color: var(--text2);
+    font-weight: 300;
+    line-height: 1.5;
+  }
+  .injury-stat {
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .injury-stat-num {
+    font-family: var(--head);
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--orange);
+    line-height: 1;
+  }
+  .injury-stat-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ─── FOOTER ─── */
+  .footer {
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .footer-left {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .footer-right {
+    display: flex; gap: 8px;
+  }
+  .method-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text3);
+  }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 1100px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .weekly-row { grid-template-columns: 1fr 1fr; }
+    .sessions-grid { grid-template-columns: 1fr; }
+    .meso-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  }
+  @media (max-width: 700px) {
+    .stat-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .weekly-row { grid-template-columns: 1fr; }
+    .meso-grid { grid-template-columns: 1fr; }
+    .topbar { flex-direction: column; align-items: flex-start; gap: 12px; }
+  }
+
+  /* ─── ANIMATION ─── */
+  .fade-in { animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn {
+    from { opacity:0; transform:translateY(6px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="badge-crest">⚽</div>
+      <div>
+        <div class="club-name">Football Club Season Dashboard</div>
+        <div class="club-sub">Periodization · 40 Weeks · 3 Sessions Per Week</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="season-pill">2025 / 2026 SEASON</div>
+      <div class="live-dot">ACTIVE PLAN</div>
+    </div>
+  </div>
+
+  <!-- STAT ROW -->
+  <div class="stat-row">
+    <div class="stat-card" style="--accent-color: #4ade80;">
+      <div class="stat-label">Total weeks</div>
+      <div class="stat-val">40</div>
+      <div class="stat-sub">Full season macrocycle</div>
+      <span class="stat-badge" style="background:var(--accent-dim);color:var(--accent);">Macrocycle</span>
+    </div>
+    <div class="stat-card" style="--accent-color: #60a5fa;">
+      <div class="stat-label">Sessions / week</div>
+      <div class="stat-val">3</div>
+      <div class="stat-sub">Tue · Thu · Fri nights</div>
+      <span class="stat-badge" style="background:var(--blue-dim);color:var(--blue);">Microcycle</span>
+    </div>
+    <div class="stat-card" style="--accent-color: #c084fc;">
+      <div class="stat-label">Total sessions</div>
+      <div class="stat-val">120</div>
+      <div class="stat-sub">Across 5 phase blocks</div>
+      <span class="stat-badge" style="background:var(--purple-dim);color:var(--purple);">Plan total</span>
+    </div>
+    <div class="stat-card" style="--accent-color: #fb923c;">
+      <div class="stat-label">Phases</div>
+      <div class="stat-val">5</div>
+      <div class="stat-sub">Pre · Early · Mid · Run-in · Trans.</div>
+      <span class="stat-badge" style="background:var(--orange-dim);color:var(--orange);">Mesocycles</span>
+    </div>
+    <div class="stat-card" style="--accent-color: #fbbf24;">
+      <div class="stat-label">Injury reduction</div>
+      <div class="stat-val">30%</div>
+      <div class="stat-sub">Via FIFA 11+ protocol</div>
+      <span class="stat-badge" style="background:rgba(251,191,36,0.1);color:var(--yellow);">Evidence-based</span>
+    </div>
+  </div>
+
+  <!-- TIMELINE -->
+  <div class="sec-label">Season timeline</div>
+  <div class="timeline-wrap">
+    <div class="timeline-header">
+      <div class="timeline-title">40-week macrocycle</div>
+      <div class="week-indicator" id="weekIndicator" onclick="cycleWeek()">▶ WEEK 1</div>
+    </div>
+    <div class="timeline-track" id="timelineTrack">
+      <div class="phase-seg active" style="flex:6;background:#1a7a3c;color:#a7f3c8;" data-idx="0" onclick="selectPhase(0)">Pre-season</div>
+      <div class="phase-seg" style="flex:10;background:#155e4a;color:#6ee7b7;" data-idx="1" onclick="selectPhase(1)">Early season</div>
+      <div class="phase-seg" style="flex:12;background:#312e81;color:#c4b5fd;" data-idx="2" onclick="selectPhase(2)">Mid season</div>
+      <div class="phase-seg" style="flex:8;background:#7c2d12;color:#fdba74;" data-idx="3" onclick="selectPhase(3)">Run-in</div>
+      <div class="phase-seg" style="flex:4;background:#1c1c1c;color:#9ca3af;" data-idx="4" onclick="selectPhase(4)">Trans.</div>
+    </div>
+    <div class="week-ticks" style="height:16px;">
+      <span class="tick-mark" style="left:0%">1</span>
+      <span class="tick-mark" style="left:15%">7</span>
+      <span class="tick-mark" style="left:40%">17</span>
+      <span class="tick-mark" style="left:72%">29</span>
+      <span class="tick-mark" style="left:90%">37</span>
+      <span class="tick-mark" style="left:100%">40</span>
+    </div>
+    <div class="load-charts">
+      <div>
+        <div class="chart-label">Volume curve</div>
+        <div class="chart-box"><canvas id="volumeChart"></canvas></div>
+      </div>
+      <div>
+        <div class="chart-label">Intensity curve</div>
+        <div class="chart-box"><canvas id="intensityChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE SELECTOR + DETAIL -->
+  <div class="sec-label">Phase breakdown</div>
+  <div class="main-grid">
+
+    <!-- Phase list -->
+    <div class="phase-list">
+      <div class="phase-item active" style="--phase-color:#1a7a3c;" data-idx="0" onclick="selectPhase(0)">
+        <div class="phase-dot" style="background:#4ade80;"></div>
+        <div style="flex:1;">
+          <div class="phase-item-name">Pre-season</div>
+          <div class="phase-item-weeks">WEEKS 1–6 · 6 WEEKS</div>
+          <div class="phase-item-tag">Build the engine before you race it</div>
+        </div>
+        <div class="phase-arrow">›</div>
+      </div>
+      <div class="phase-item" style="--phase-color:#0f6e56;" data-idx="1" onclick="selectPhase(1)">
+        <div class="phase-dot" style="background:#34d399;"></div>
+        <div style="flex:1;">
+          <div class="phase-item-name">Early Season</div>
+          <div class="phase-item-weeks">WEEKS 7–16 · 10 WEEKS</div>
+          <div class="phase-item-tag">Build momentum and tactical identity</div>
+        </div>
+        <div class="phase-arrow">›</div>
+      </div>
+      <div class="phase-item" style="--phase-color:#534ab7;" data-idx="2" onclick="selectPhase(2)">
+        <div class="phase-dot" style="background:#c084fc;"></div>
+        <div style="flex:1;">
+          <div class="phase-item-name">Mid Season</div>
+          <div class="phase-item-weeks">WEEKS 17–28 · 12 WEEKS</div>
+          <div class="phase-item-tag">Sustain peak performance — the long grind</div>
+        </div>
+        <div class="phase-arrow">›</div>
+      </div>
+      <div class="phase-item" style="--phase-color:#c2410c;" data-idx="3" onclick="selectPhase(3)">
+        <div class="phase-dot" style="background:#fb923c;"></div>
+        <div style="flex:1;">
+          <div class="phase-item-name">Run-In</div>
+          <div class="phase-item-weeks">WEEKS 29–36 · 8 WEEKS</div>
+          <div class="phase-item-tag">Peak for the moments that matter</div>
+        </div>
+        <div class="phase-arrow">›</div>
+      </div>
+      <div class="phase-item" style="--phase-color:#374151;" data-idx="4" onclick="selectPhase(4)">
+        <div class="phase-dot" style="background:#9ca3af;"></div>
+        <div style="flex:1;">
+          <div class="phase-item-name">Transition</div>
+          <div class="phase-item-weeks">WEEKS 37–40 · 4 WEEKS</div>
+          <div class="phase-item-tag">Recover, reflect, and prepare to do it again</div>
+        </div>
+        <div class="phase-arrow">›</div>
+      </div>
+    </div>
+
+    <!-- Phase detail -->
+    <div class="phase-detail" id="phaseDetail"></div>
+  </div>
+
+  <!-- WEEKLY STRUCTURE -->
+  <div class="sec-label">Weekly microcycle structure (competition phase)</div>
+  <div class="weekly-row">
+    <div class="week-block">
+      <div class="week-block-day" style="color:#60a5fa;">⬡ Tuesday · MD−4</div>
+      <div class="week-block-title" style="color:#60a5fa;">Accumulation</div>
+      <div class="week-block-md">Highest volume day · 80–90 min</div>
+      <div class="rpe-meter">
+        <div class="rpe-label"><span>RPE Target</span><span>8/10</span></div>
+        <div class="rpe-track"><div class="rpe-fill" style="width:80%;background:#60a5fa;"></div></div>
+      </div>
+      <ul class="week-focus-items">
+        <li>Large-scale tactical work (8v8–11v11)</li>
+        <li>Aerobic conditioning through play</li>
+        <li>Team shape and organisation</li>
+        <li>Pressing system establishment</li>
+        <li>Transition principles (attack → defence)</li>
+      </ul>
+    </div>
+    <div class="week-block">
+      <div class="week-block-day" style="color:#c084fc;">⬡ Thursday · MD−2</div>
+      <div class="week-block-title" style="color:#c084fc;">Activation</div>
+      <div class="week-block-md">High intensity · 60–70 min</div>
+      <div class="rpe-meter">
+        <div class="rpe-label"><span>RPE Target</span><span>7/10</span></div>
+        <div class="rpe-track"><div class="rpe-fill" style="width:70%;background:#c084fc;"></div></div>
+      </div>
+      <ul class="week-focus-items">
+        <li>Speed & explosive power (SSGs 4v4–6v6)</li>
+        <li>Attacking combinations & patterns</li>
+        <li>Defensive set pieces (offensive)</li>
+        <li>Opposition-specific tactical work</li>
+        <li>Finishing under match fatigue</li>
+      </ul>
+    </div>
+    <div class="week-block">
+      <div class="week-block-day" style="color:#4ade80;">⬡ Friday · MD−1</div>
+      <div class="week-block-title" style="color:#4ade80;">Sharpening</div>
+      <div class="week-block-md">Low volume · 30–45 min max</div>
+      <div class="rpe-meter">
+        <div class="rpe-label"><span>RPE Target</span><span>3/10</span></div>
+        <div class="rpe-track"><div class="rpe-fill" style="width:30%;background:#4ade80;"></div></div>
+      </div>
+      <ul class="week-focus-items">
+        <li>Activation rondos & light movement</li>
+        <li>Set piece walk-through (attack & defence)</li>
+        <li>Shape confirmation — shadow play</li>
+        <li>Individual mental preparation</li>
+        <li>Fresh legs — no fatigue carry into MD</li>
+      </ul>
+    </div>
+    <div class="match-day-card">
+      <div class="match-icon">⚽</div>
+      <div class="match-day-label">Match Day</div>
+      <div class="match-day-sub">Saturday / Sunday</div>
+      <div style="font-size:11px;color:var(--text3);font-family:var(--mono);text-align:center;letter-spacing:0.04em;">Competitive match · 48–72h recovery required post-match</div>
+    </div>
+  </div>
+
+  <!-- MESOCYCLE BLOCKS -->
+  <div class="sec-label">4-week mesocycle theme rotation</div>
+  <div class="meso-grid">
+    <div class="meso-card" data-block="A">
+      <span class="meso-block-badge" style="background:rgba(96,165,250,0.1);color:#60a5fa;border:1px solid rgba(96,165,250,0.2);">Block A · Wks 7–10</span>
+      <div class="meso-title">Build-up play & possession</div>
+      <div class="meso-weeks">4 weeks · 12 sessions</div>
+      <div class="meso-desc">Passing sequences from the goalkeeper, pressing triggers, retaining the ball under pressure, playing out from the back into midfield pockets.</div>
+    </div>
+    <div class="meso-card" data-block="B">
+      <span class="meso-block-badge" style="background:rgba(74,222,128,0.1);color:#4ade80;border:1px solid rgba(74,222,128,0.2);">Block B · Wks 11–16</span>
+      <div class="meso-title">Defensive shape & pressing</div>
+      <div class="meso-weeks">6 weeks · 18 sessions</div>
+      <div class="meso-desc">Compact defensive block, pressing triggers, transition defence organisation, defensive line coordination, counter-press after ball loss.</div>
+    </div>
+    <div class="meso-card" data-block="C">
+      <span class="meso-block-badge" style="background:rgba(192,132,252,0.1);color:#c084fc;border:1px solid rgba(192,132,252,0.2);">Block C · Wks 17–22</span>
+      <div class="meso-title">Creativity in the final third</div>
+      <div class="meso-weeks">6 weeks · 18 sessions</div>
+      <div class="meso-desc">Breaking lines through the midfield, combination play in tight spaces, overloads and underlaps, finishing patterns under pressure and fatigue.</div>
+    </div>
+    <div class="meso-card" data-block="D">
+      <span class="meso-block-badge" style="background:rgba(251,146,60,0.1);color:#fb923c;border:1px solid rgba(251,146,60,0.2);">Block D · Wks 23–28</span>
+      <div class="meso-title">Transitions & set pieces</div>
+      <div class="meso-weeks">6 weeks · 18 sessions</div>
+      <div class="meso-desc">Counter-attack organisation, counter-press triggers after ball loss, attacking and defensive set piece rehearsal, exploiting moments of transition.</div>
+    </div>
+  </div>
+
+  <!-- INJURY PREVENTION BANNER -->
+  <div class="injury-banner">
+    <div class="injury-icon">🛡</div>
+    <div class="injury-text">
+      <div class="injury-title">FIFA 11+ Injury Prevention — mandatory every session</div>
+      <div class="injury-desc">Embed the FIFA 11+ warm-up protocol at the start of every training session throughout all 40 weeks. This is non-negotiable, not optional filler. Studies show it reduces injury rates by 30% and must be treated with the same importance as intensive training days. Manage week-to-week load increases below 10–15% to stay in the safe injury zone.</div>
+    </div>
+    <div class="injury-stat">
+      <div class="injury-stat-num">−30%</div>
+      <div class="injury-stat-label">injury rate<br>reduction</div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="footer-left">Season plan · 40 weeks · 3 sessions/week · Evidence-based periodization</div>
+    <div class="footer-right">
+      <span class="method-tag">Tactical periodization</span>
+      <span class="method-tag">Block periodization</span>
+      <span class="method-tag">FIFA 11+</span>
+      <span class="method-tag">RPE monitoring</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const phases = [
+  {
+    name: "Pre-Season",
+    weeks: "Weeks 1–6",
+    tagline: "Build the engine before you race it",
+    color: "#4ade80",
+    bgColor: "rgba(74,222,128,0.06)",
+    borderColor: "rgba(74,222,128,0.2)",
+    volLabel: "High", intLabel: "Low → Medium",
+    overview: "The foundation of the entire season. Players return from the off-season with reduced fitness and elevated injury risk. The goal is to progressively rebuild aerobic capacity, functional strength, and ball confidence before the first competitive match.",
+    sessions: [
+      { day: "Weeks 1–2 · Phase 1", name: "Foundation", intensity: "Low–Med", pct: 35, color: "#4ade80", desc: "Long aerobic runs, possession rondos, technical fundamentals — passing, receiving, movement with the ball.", pills: ["Aerobic base","Ball control","Rondos","Fundamentals"] },
+      { day: "Weeks 3–4 · Phase 2", name: "Development", intensity: "Medium", pct: 55, color: "#22d3ee", desc: "Interval runs with ball actions, 5v5–7v7 with pressing triggers, explosive power work, tactical introduction.", pills: ["Interval runs","SSG 5v5-7v7","Power work","Tactical intro"] },
+      { day: "Weeks 5–6 · Phase 3", name: "Sharpening", intensity: "High", pct: 80, color: "#fb923c", desc: "Match-specific loads, full 11v11 tactical drills, set pieces. Friendly matches against competitive opposition.", pills: ["11v11 tactics","Set pieces","Friendlies","Peak fitness"] }
+    ],
+    kpis: ["Aerobic base established across the squad","Squad fitness baseline tested and recorded","Core tactical shape installed","Friendly match results tracking form","Zero soft-tissue injuries from training overload"]
+  },
+  {
+    name: "Early Season",
+    weeks: "Weeks 7–16",
+    tagline: "Build momentum and tactical identity",
+    color: "#34d399",
+    bgColor: "rgba(52,211,153,0.06)",
+    borderColor: "rgba(52,211,153,0.2)",
+    volLabel: "Med–High", intLabel: "Medium → High",
+    overview: "Competition begins. Priority shifts from building fitness to maintaining it while winning matches and embedding tactical patterns. Weekly microcycles are structured around match day. Mesocycle themes rotate every 4–6 weeks.",
+    sessions: [
+      { day: "Tuesday · MD−4", name: "Accumulation", intensity: "High volume", pct: 85, color: "#60a5fa", desc: "Large-scale pattern work — build-up from GK, pressing triggers, 8v8–10v10 positional games with objectives.", pills: ["8v8–10v10","Pressing","Build-up play","Team shape"] },
+      { day: "Thursday · MD−2", name: "Activation", intensity: "High intensity", pct: 70, color: "#c084fc", desc: "Speed and power SSGs 4v4–5v5, attacking combinations, defensive and attacking set piece rehearsal.", pills: ["4v4-5v5 SSG","Speed/power","Set pieces","Combinations"] },
+      { day: "Friday · MD−1", name: "Sharpening", intensity: "Low volume", pct: 25, color: "#4ade80", desc: "Shape walk-through, activation rondos, set piece review, individual preparation. Fresh legs priority.", pills: ["Activation","Shape walk","Set piece review","Mental prep"] }
+    ],
+    kpis: ["Tactical identity established in first 4 weeks","Winning habits forming — track win rate","High press/block organised and drilled","Squad depth tested through rotation","No large load spikes week-to-week (max 15%)"]
+  },
+  {
+    name: "Mid Season",
+    weeks: "Weeks 17–28",
+    tagline: "Sustain peak performance — the long grind",
+    color: "#c084fc",
+    bgColor: "rgba(192,132,252,0.06)",
+    borderColor: "rgba(192,132,252,0.2)",
+    volLabel: "Medium", intLabel: "High (sustained)",
+    overview: "The longest and most demanding phase. Accumulated fatigue is the primary risk. Training volume is carefully managed — the focus is on maintaining intensity rather than increasing load. Recovery is treated as training itself.",
+    sessions: [
+      { day: "Tuesday · MD−4", name: "Accumulation", intensity: "Med–High volume", pct: 70, color: "#60a5fa", desc: "Attacking combinations in the final third, overload patterns, 9v9 with end zones and transition focus.", pills: ["9v9 games","Final third","Overloads","Transition"] },
+      { day: "Thursday · MD−2", name: "Activation", intensity: "High intensity", pct: 75, color: "#c084fc", desc: "Finishing drills under fatigue, 3v2 and 4v3 patterns, set pieces, counter-press drills, transition SSGs.", pills: ["Finishing","3v2/4v3","Counter-press","Set pieces"] },
+      { day: "Friday · MD−1", name: "Sharpening", intensity: "Low volume", pct: 20, color: "#4ade80", desc: "Quick activation — 20–30 mins max. Tactical preview of opponents, mental preparation, fresh legs.", pills: ["20-30 min max","Activation","Opposition preview","Recovery priority"] }
+    ],
+    kpis: ["No mid-season fitness drop-off (monitor RPE weekly)","All 4 mesocycle themes visited by week 28","Squad rotated to manage accumulated load","Set piece goals contributing to league points","Injury rate monitored weekly — stay below baseline"]
+  },
+  {
+    name: "Run-In",
+    weeks: "Weeks 29–36",
+    tagline: "Peak for the moments that matter",
+    color: "#fb923c",
+    bgColor: "rgba(251,146,60,0.06)",
+    borderColor: "rgba(251,146,60,0.2)",
+    volLabel: "Low–Medium", intLabel: "Very High",
+    overview: "The championship push. Volume drops significantly but intensity is kept very high to maintain sharpness. Players must feel fresh for match days — sessions are shorter but very purposeful. Opposition-specific preparation becomes central.",
+    sessions: [
+      { day: "Tuesday · MD−4", name: "Tactical Focus", intensity: "Med volume", pct: 55, color: "#60a5fa", desc: "Opposition-specific tactical work, pressing/counter-press review, 8v8 with game model focus for next opponent.", pills: ["Opposition analysis","8v8","Game model","Counter-press"] },
+      { day: "Thursday · MD−2", name: "Explosion", intensity: "Very high intensity", pct: 90, color: "#fb923c", desc: "Speed and explosiveness, game-winning patterns, decisive set pieces rehearsed to automaticity, fine detail work.", pills: ["Speed/explosive","Game-winners","Set pieces","Fine detail"] },
+      { day: "Friday · MD−1", name: "Activation Only", intensity: "Very low volume", pct: 15, color: "#4ade80", desc: "Pure activation — 20 minutes max. Short sharp passing sequences, set piece walk-through, team meeting and tactics.", pills: ["20 min max","Activation only","Team meeting","Pure freshness"] }
+    ],
+    kpis: ["Players physically and mentally sharp into each game","Starters and non-starters both match-ready","Key tactical patterns automatic — no thinking required","Injury prevention prioritised over training load","Set pieces rehearsed for crucial decisive moments"]
+  },
+  {
+    name: "Transition",
+    weeks: "Weeks 37–40",
+    tagline: "Recover, reflect, and prepare to do it again",
+    color: "#9ca3af",
+    bgColor: "rgba(156,163,175,0.06)",
+    borderColor: "rgba(156,163,175,0.15)",
+    volLabel: "Very Low", intLabel: "Very Low",
+    overview: "The season ends. This phase is about physical and mental recovery, individual player review, and early groundwork for next season. Managed properly, it sets up a stronger pre-season and cycle.",
+    sessions: [
+      { day: "Weeks 37–38", name: "Active Recovery", intensity: "Very low", pct: 10, color: "#9ca3af", desc: "Non-football activities — swimming, cycling, gym. Individual video reviews and 1-on-1 feedback meetings.", pills: ["Cross-training","Video review","Player meetings","Mental rest"] },
+      { day: "Weeks 39–40", name: "Individual Work", intensity: "Low", pct: 20, color: "#9ca3af", desc: "Skill groups addressing individual weaknesses. Positional sessions: defenders, midfielders, attackers separated.", pills: ["Skill groups","Position sessions","Individual focus","Light ball work"] },
+      { day: "Any", name: "Optional Play", intensity: "Optional", pct: 5, color: "#4ade80", desc: "Light team game or small-sided play for those who want it. No structured obligations. Finish the season on a high.", pills: ["Optional SSG","No obligation","Team fun","Season wrap"] }
+    ],
+    kpis: ["Every player has a written individual development review","Season debrief conducted with the full squad","Pre-season dates confirmed and communicated early","Squad retention decisions made and communicated","Players leaving the season healthy and motivated"]
+  }
+];
+
+let currentPhase = 0;
+let weekNum = 1;
+const weekIntervals = [[1,6],[7,16],[17,28],[29,36],[37,40]];
+
+function selectPhase(idx) {
+  currentPhase = idx;
+
+  // update phase items
+  document.querySelectorAll('.phase-item').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+
+  // update timeline segments
+  document.querySelectorAll('.phase-seg').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+
+  // render detail
+  const p = phases[idx];
+  const sessHtml = p.sessions.map(s => `
+    <div class="session-block fade-in" style="background:${p.bgColor};border-color:${p.borderColor};--sess-color:${s.color};">
+      <div class="sess-day">${s.day}</div>
+      <div class="sess-name">${s.name}</div>
+      <div class="sess-intensity">${s.intensity}</div>
+      <div class="load-indicator"><div class="load-fill" style="width:${s.pct}%;background:${s.color};"></div></div>
+      <div class="sess-desc">${s.desc}</div>
+      <div class="sess-pills">${s.pills.map(pl => `<span class="sess-pill">${pl}</span>`).join('')}</div>
+    </div>
+  `).join('');
+
+  const kpiHtml = p.kpis.map(k => `
+    <div class="kpi-item">
+      <div class="kpi-check">✓</div>
+      ${k}
+    </div>
+  `).join('');
+
+  document.getElementById('phaseDetail').innerHTML = `
+    <div class="detail-head fade-in">
+      <div>
+        <div class="detail-phase-name" style="color:${p.color};">${p.name}</div>
+        <div class="detail-tagline">"${p.tagline}"</div>
+      </div>
+      <div class="detail-meta">
+        <div class="meta-pill" style="background:${p.bgColor};color:${p.color};border:1px solid ${p.borderColor};">
+          <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:2px;">Volume</div>
+          <div style="font-weight:500;font-size:12px;">${p.volLabel}</div>
+        </div>
+        <div class="meta-pill" style="background:${p.bgColor};color:${p.color};border:1px solid ${p.borderColor};">
+          <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:2px;">Intensity</div>
+          <div style="font-weight:500;font-size:12px;">${p.intLabel}</div>
+        </div>
+      </div>
+    </div>
+    <p class="detail-overview">${p.overview}</p>
+    <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:10px;">Session breakdown — ${p.weeks}</div>
+    <div class="sessions-grid">${sessHtml}</div>
+    <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">Phase KPIs</div>
+    <div class="kpi-row">${kpiHtml}</div>
+  `;
+}
+
+// Week cycler
+function cycleWeek() {
+  weekNum = weekNum < 40 ? weekNum + 1 : 1;
+  document.getElementById('weekIndicator').textContent = `▶ WEEK ${weekNum}`;
+  // Auto-select phase based on week
+  let phaseIdx = 4;
+  if (weekNum <= 6) phaseIdx = 0;
+  else if (weekNum <= 16) phaseIdx = 1;
+  else if (weekNum <= 28) phaseIdx = 2;
+  else if (weekNum <= 36) phaseIdx = 3;
+  if (phaseIdx !== currentPhase) selectPhase(phaseIdx);
+}
+
+// Charts
+const weeks = Array.from({length:40}, (_,i) => i+1);
+const volumeData = weeks.map(w => {
+  if (w <= 2) return 60 + w*8;
+  if (w <= 4) return 75;
+  if (w <= 6) return 68;
+  if (w <= 16) return 62 + Math.sin(w/3)*5;
+  if (w <= 28) return 55 + Math.sin(w/4)*4;
+  if (w <= 36) return 45 + Math.sin(w/3)*3;
+  return 20 + (w-37)*3;
+});
+const intensityData = weeks.map(w => {
+  if (w <= 2) return 25;
+  if (w <= 4) return 45;
+  if (w <= 6) return 65;
+  if (w <= 16) return 70 + Math.sin(w/2)*5;
+  if (w <= 28) return 75 + Math.sin(w/3)*4;
+  if (w <= 36) return 88 + Math.sin(w/2)*3;
+  return 20 - (w-37)*3;
+});
+
+const chartDefaults = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: { enabled: false } },
+  scales: {
+    x: { display: false },
+    y: { display: false, min: 0, max: 100 }
+  },
+  elements: { point: { radius: 0 } },
+  animation: { duration: 1000, easing: 'easeInOutQuart' }
+};
+
+new Chart(document.getElementById('volumeChart'), {
+  type: 'line',
+  data: {
+    labels: weeks,
+    datasets: [{
+      data: volumeData,
+      borderColor: '#60a5fa',
+      borderWidth: 1.5,
+      fill: true,
+      backgroundColor: 'rgba(96,165,250,0.08)',
+      tension: 0.4
+    }]
+  },
+  options: chartDefaults
+});
+
+new Chart(document.getElementById('intensityChart'), {
+  type: 'line',
+  data: {
+    labels: weeks,
+    datasets: [{
+      data: intensityData,
+      borderColor: '#fb923c',
+      borderWidth: 1.5,
+      fill: true,
+      backgroundColor: 'rgba(251,146,60,0.08)',
+      tension: 0.4
+    }]
+  },
+  options: chartDefaults
+});
+
+// Init
+selectPhase(0);
+</script>
+</body>
+</html>
